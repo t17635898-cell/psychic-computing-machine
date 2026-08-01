@@ -1,0 +1,33 @@
+print("===== [1] 패치 시작 =====")
+
+-- Drawing 안전패치 (없으면 가짜 구현 주입)
+if typeof(getgenv().Drawing) ~= "table" then
+    getgenv().Drawing = { new = function()
+        return setmetatable({}, { __index = function() return 0 end, __newindex = function() end })
+    end }
+    print("[패치] Drawing API 없음 -> 가짜 구현 주입")
+else
+    print("[패치] Drawing API 정상 존재")
+end
+
+-- HttpGet 15초 타임아웃 패치 (pshade 무한 대기 방지, 타임아웃 URL은 warn으로 출력)
+local oldHttpGet = game.HttpGet
+game.HttpGet = function(self, url, nocache)
+    local res, done = nil, false
+    task.spawn(function()
+        local ok, r = pcall(oldHttpGet, self, url, nocache)
+        res, done = (ok and r) or nil, true
+    end)
+    local t = 0
+    while not done and t < 15 do
+        task.wait(0.1)
+        t = t + 0.1
+    end
+    if not done then
+        warn("[HttpGet 타임아웃] " .. tostring(url))
+        return ""
+    end
+    return res
+end
+print("[패치] HttpGet 타임아웃 15초 적용 완료")
+print("===== [2] 이제 수정한 원본 스크립트를 붙여넣어 실행하세요 =====")
